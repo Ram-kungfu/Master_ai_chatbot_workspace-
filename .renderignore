@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.env
+bots_config.json
+bots_config.json.bak
+data/chat_history/
+data/backups/
+logs/
+.pytest_cache/
+.venv/
+.git/
+*.log
+.coverage
+htmlcov/
