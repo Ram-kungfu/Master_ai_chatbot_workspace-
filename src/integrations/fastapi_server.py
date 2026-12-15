@@ -3,6 +3,7 @@ import os
 from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
@@ -12,11 +13,24 @@ from ..logger import get_logger
 from ..memory.vector_store import get_store
 from ..security import check_rate_limit, verify_api_key
 from ..validators import validate_bot_id, validate_url, validate_model, validate_env_var
+from .health import router as health_router
 from .whatsapp_twilio import build_reply, twiml_response
 
 log = get_logger(__name__)
 
 app = FastAPI(title="Master AI Workspace API", version="2.0.0")
+
+# CORS — allow external frontends
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Health / landing pages
+app.include_router(health_router)
 
 
 # ---------- Auth ----------
@@ -98,7 +112,8 @@ def delete_bot(bot_id: str) -> Dict[str, Any]:
 
 @app.post("/chat/{bot_id}", dependencies=[Depends(auth)])
 def chat(bot_id: str, payload: ChatIn, request: Request) -> Dict[str, Any]:
-    if not check_rate_limit(f"api:{bot_id}:{request.client.host if request.client else 'x'}"):
+    client_ip = request.client.host if request.client else "unknown"
+    if not check_rate_limit(f"api:{bot_id}:{client_ip}"):
         raise HTTPException(status_code=429, detail="Rate limit exceeded.")
     bots = load_bots()
     if bot_id not in bots:
@@ -131,7 +146,6 @@ def memory_clear(bot_id: str) -> Dict[str, Any]:
 
 @app.post("/whatsapp/webhook")
 async def whatsapp_webhook(request: Request) -> PlainTextResponse:
-    """Twilio WhatsApp webhook — no auth (Twilio signs requests)."""
     form = await request.form()
     body = (form.get("Body") or "").strip()
     from_num = form.get("From") or ""
@@ -147,4 +161,4 @@ if __name__ == "__main__":
         "src.integrations.fastapi_server:app",
         host=os.environ.get("API_HOST", "0.0.0.0"),
         port=int(os.environ.get("API_PORT", "8000")),
-  )
+)
