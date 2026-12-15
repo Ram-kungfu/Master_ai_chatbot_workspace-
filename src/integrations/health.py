@@ -1,32 +1,17 @@
-"""Render-friendly health endpoints + root landing page."""
+"""Render-friendly health endpoints."""
 import os
 from fastapi import APIRouter
 
 router = APIRouter()
 
 
-@router.get("/", include_in_schema=False)
-def root():
-    """Landing page — Render health check hits this too."""
-    return {
-        "service": "Master AI Workspace",
-        "version": "2.0.0",
-        "status": "online",
-        "docs": "/docs",
-        "health": "/health",
-        "endpoints": [
-            "/bots",
-            "/chat/{bot_id}",
-            "/memory/{bot_id}/add",
-            "/memory/{bot_id}/query",
-            "/whatsapp/webhook",
-        ],
-    }
+@router.get("/health")
+def health():
+    return {"status": "ok", "version": "2.0.0"}
 
 
 @router.get("/readiness")
 def readiness():
-    """Render readiness probe — ensures disk & config ready."""
     ok = True
     details = {}
     for label, path in [
