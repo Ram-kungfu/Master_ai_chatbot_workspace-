@@ -108,7 +108,7 @@ COMMON_HEAD = """<!DOCTYPE html>
   .form-cols {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }}
   .modal-footer {{
     padding: 12px 20px; background: #f9fafb; border-top: 1px solid #e5e7eb;
-    display: flex; justify-content: flex-end; gap: 8px;
+    display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
   }}
   .btn-primary {{
     padding: 10px 20px; background: #4f46e5; color: #fff; border: none;
@@ -537,21 +537,21 @@ $("btnEmbed").addEventListener("click", () => {
     '<iframe src="' + link + '" style="width:100%;height:600px;border:none;border-radius:12px;"></iframe>';
   // Floating widget
   const floating =
-    '<!-- Floating Chat Button — </body> से ठीक पहले लगाएँ -->\n' +
-    '<script>\n' +
-    '(function(){\n' +
-    '  var U = "' + link + '";\n' +
-    '  var b = document.createElement("div");\n' +
-    '  b.innerHTML = "💬";\n' +
-    '  b.style.cssText = "position:fixed;bottom:20px;right:20px;width:60px;height:60px;border-radius:50%;background:#4f46e5;color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.3);z-index:99999;user-select:none;";\n' +
-    '  var x = document.createElement("div");\n' +
-    '  x.style.cssText = "position:fixed;bottom:90px;right:20px;width:380px;height:560px;background:#fff;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,0.3);display:none;overflow:hidden;z-index:99999;";\n' +
-    '  x.innerHTML = \'<div style="display:flex;justify-content:space-between;align-items:center;background:#4f46e5;color:#fff;padding:10px 14px;font-family:sans-serif;"><b>Chat with us</b><span id="cb-close" style="cursor:pointer;font-size:20px;">×</span></div><iframe src="\'+U+\'" style="width:100%;height:calc(100% - 44px);border:none;"></iframe>\';\n' +
-    '  document.body.appendChild(b);\n' +
-    '  document.body.appendChild(x);\n' +
-    '  b.onclick = function(){ x.style.display = x.style.display === "block" ? "none" : "block"; };\n' +
-    '  x.querySelector("#cb-close").onclick = function(){ x.style.display = "none"; };\n' +
-    '})();\n' +
+    '<!-- Floating Chat Button — </body> से ठीक पहले लगाएँ -->\\n' +
+    '<script>\\n' +
+    '(function(){\\n' +
+    '  var U = "' + link + '";\\n' +
+    '  var b = document.createElement("div");\\n' +
+    '  b.innerHTML = "💬";\\n' +
+    '  b.style.cssText = "position:fixed;bottom:20px;right:20px;width:60px;height:60px;border-radius:50%;background:#4f46e5;color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.3);z-index:99999;user-select:none;";\\n' +
+    '  var x = document.createElement("div");\\n' +
+    '  x.style.cssText = "position:fixed;bottom:90px;right:20px;width:380px;height:560px;background:#fff;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,0.3);display:none;overflow:hidden;z-index:99999;";\\n' +
+    '  x.innerHTML = \\'<div style="display:flex;justify-content:space-between;align-items:center;background:#4f46e5;color:#fff;padding:10px 14px;font-family:sans-serif;"><b>Chat with us</b><span id="cb-close" style="cursor:pointer;font-size:20px;">×</span></div><iframe src="\\'+U+\\'" style="width:100%;height:calc(100% - 44px);border:none;"></iframe>\\';\\n' +
+    '  document.body.appendChild(b);\\n' +
+    '  document.body.appendChild(x);\\n' +
+    '  b.onclick = function(){ x.style.display = x.style.display === "block" ? "none" : "block"; };\\n' +
+    '  x.querySelector("#cb-close").onclick = function(){ x.style.display = "none"; };\\n' +
+    '})();\\n' +
     '<\\/script>';
   $("embed_code_floating").value = floating;
   openModal("embedModal");
@@ -560,12 +560,12 @@ $("btnEmbed").addEventListener("click", () => {
 $("btnCopyIframe").addEventListener("click", () => {
   navigator.clipboard.writeText($("embed_code").value)
     .then(() => toast("✅ Iframe कोड कॉपी हो गया"))
-    .catch(() => toast("कॉपी नहीं हो पाया — मैनुअली सेलेक्ट करके कॉपी करें"));
+    .catch(() => toast("कॉपी नहीं हो पाया — मैनुअली कॉपी करें"));
 });
 $("btnCopyFloating").addEventListener("click", () => {
   navigator.clipboard.writeText($("embed_code_floating").value)
     .then(() => toast("✅ Floating कोड कॉपी हो गया"))
-    .catch(() => toast("कॉपी नहीं हो पाया — मैनुअली सेलेक्ट करके कॉपी करें"));
+    .catch(() => toast("कॉपी नहीं हो पाया — मैनुअली कॉपी करें"));
 });
 
 $("btnLogout").addEventListener("click", () => {
