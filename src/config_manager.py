@@ -10,8 +10,8 @@ from .validators import validate_bot_id, validate_url, validate_model, validate_
 
 log = get_logger(__name__)
 
-CONFIG_FILE = "bots_config.json"
-BACKUP_DIR = "data/backups"
+CONFIG_FILE = os.environ.get("CONFIG_FILE", "bots_config.json")
+BACKUP_DIR = os.environ.get("BACKUP_DIR", "data/backups")
 CONFIG_VERSION = 2
 
 DEFAULT_BOTS: Dict[str, Dict[str, Any]] = {
