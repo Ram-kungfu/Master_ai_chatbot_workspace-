@@ -1,152 +1,157 @@
-"""Full-featured HTML Chat Frontend with Bot Creation + API Key support."""
+"""Master AI Workspace — Admin panel + Public per-bot chat pages."""
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
 router = APIRouter()
 
-HTML_PAGE = """<!DOCTYPE html>
+# ============================================================
+# SHARED CSS + JS HELPERS
+# ============================================================
+COMMON_HEAD = """<!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Master AI Workspace</title>
+<title>{title}</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  body {{
     font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     min-height: 100vh; display: flex; justify-content: center; align-items: center;
     padding: 14px;
-  }
-  .container {
-    width: 100%; max-width: 780px; background: #fff; border-radius: 18px;
+  }}
+  .container {{
+    width: 100%; max-width: 800px; background: #fff; border-radius: 18px;
     box-shadow: 0 20px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column;
     height: 90vh; max-height: 840px; overflow: hidden;
-  }
-  .header {
+  }}
+  .header {{
     background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff;
     padding: 14px 18px; display: flex; align-items: center; justify-content: space-between;
-    gap: 8px;
-  }
-  .header h1 { font-size: 1.05rem; font-weight: 600; white-space: nowrap; }
-  .header-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .header select {
+    gap: 8px; flex-wrap: wrap;
+  }}
+  .header h1 {{ font-size: 1.05rem; font-weight: 600; white-space: nowrap; }}
+  .header-right {{ display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }}
+  .header select {{
     background: rgba(255,255,255,0.22); color: #fff; border: 1px solid rgba(255,255,255,0.4);
     padding: 6px 10px; border-radius: 8px; font-size: 0.82rem; outline: none; cursor: pointer;
-    max-width: 160px;
-  }
-  .header select option { color: #111; }
-  .icon-btn {
+    max-width: 180px;
+  }}
+  .header select option {{ color: #111; }}
+  .icon-btn {{
     background: rgba(255,255,255,0.22); color: #fff; border: 1px solid rgba(255,255,255,0.4);
     padding: 7px 11px; border-radius: 8px; font-size: 0.82rem; cursor: pointer;
     font-weight: 600; transition: background .2s; white-space: nowrap;
-  }
-  .icon-btn:hover { background: rgba(255,255,255,0.35); }
-  .icon-btn.danger { background: rgba(239,68,68,0.6); border-color: rgba(239,68,68,0.8); }
-  .icon-btn.danger:hover { background: rgba(239,68,68,0.85); }
-
-  .chat-box {
+  }}
+  .icon-btn:hover {{ background: rgba(255,255,255,0.35); }}
+  .icon-btn.danger {{ background: rgba(239,68,68,0.6); border-color: rgba(239,68,68,0.8); }}
+  .icon-btn.danger:hover {{ background: rgba(239,68,68,0.85); }}
+  .chat-box {{
     flex: 1; overflow-y: auto; padding: 18px; background: #f7f8fc;
     display: flex; flex-direction: column; gap: 10px;
-  }
-  .msg { max-width: 82%; padding: 11px 15px; border-radius: 15px; line-height: 1.5;
-         font-size: 0.92rem; white-space: pre-wrap; word-wrap: break-word; }
-  .msg.user { align-self: flex-end; background: #4f46e5; color: #fff; border-bottom-right-radius: 4px; }
-  .msg.bot { align-self: flex-start; background: #fff; color: #1f2937; border: 1px solid #e5e7eb; border-bottom-left-radius: 4px; }
-  .msg.typing { align-self: flex-start; color: #6b7280; font-style: italic; background: #fff; border: 1px solid #e5e7eb; }
-  .msg.error { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
-
-  .input-area {
+  }}
+  .msg {{ max-width: 82%; padding: 11px 15px; border-radius: 15px; line-height: 1.5;
+         font-size: 0.92rem; white-space: pre-wrap; word-wrap: break-word; }}
+  .msg.user {{ align-self: flex-end; background: #4f46e5; color: #fff; border-bottom-right-radius: 4px; }}
+  .msg.bot {{ align-self: flex-start; background: #fff; color: #1f2937; border: 1px solid #e5e7eb; border-bottom-left-radius: 4px; }}
+  .msg.typing {{ align-self: flex-start; color: #6b7280; font-style: italic; background: #fff; border: 1px solid #e5e7eb; }}
+  .msg.error {{ background: #fee2e2; border-color: #ef4444; color: #991b1b; }}
+  .input-area {{
     display: flex; padding: 12px; background: #fff; border-top: 1px solid #e5e7eb; gap: 8px;
-  }
-  .input-area input {
+  }}
+  .input-area input {{
     flex: 1; padding: 12px 14px; border: 1px solid #d1d5db; border-radius: 12px;
     font-size: 0.92rem; outline: none; transition: border .2s;
-  }
-  .input-area input:focus { border-color: #4f46e5; }
-  .input-area button {
+  }}
+  .input-area input:focus {{ border-color: #4f46e5; }}
+  .input-area button {{
     padding: 12px 20px; background: #4f46e5; color: #fff; border: none;
     border-radius: 12px; font-weight: 600; cursor: pointer; transition: background .2s;
-  }
-  .input-area button:hover { background: #4338ca; }
-  .input-area button:disabled { opacity: 0.5; cursor: not-allowed; }
-
-  /* Modal overlay */
-  .modal-overlay {
+  }}
+  .input-area button:hover {{ background: #4338ca; }}
+  .input-area button:disabled {{ opacity: 0.5; cursor: not-allowed; }}
+  .modal-overlay {{
     display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
     z-index: 100; justify-content: center; align-items: center; padding: 16px;
     overflow-y: auto;
-  }
-  .modal-overlay.active { display: flex; }
-  .modal {
+  }}
+  .modal-overlay.active {{ display: flex; }}
+  .modal {{
     background: #fff; border-radius: 16px; width: 100%; max-width: 580px;
     max-height: 92vh; display: flex; flex-direction: column; overflow: hidden;
     box-shadow: 0 25px 80px rgba(0,0,0,0.35);
-  }
-  .modal-header {
+  }}
+  .modal-header {{
     padding: 16px 20px; background: #4f46e5; color: #fff;
     display: flex; justify-content: space-between; align-items: center;
-  }
-  .modal-header h2 { font-size: 1rem; font-weight: 600; }
-  .close-btn {
+  }}
+  .modal-header h2 {{ font-size: 1rem; font-weight: 600; }}
+  .close-btn {{
     background: transparent; border: none; color: #fff; font-size: 1.5rem;
     cursor: pointer; line-height: 1;
-  }
-  .modal-body {
-    padding: 18px 20px; overflow-y: auto; flex: 1;
-  }
-  .form-row { margin-bottom: 12px; }
-  .form-row label {
+  }}
+  .modal-body {{ padding: 18px 20px; overflow-y: auto; flex: 1; }}
+  .form-row {{ margin-bottom: 12px; }}
+  .form-row label {{
     display: block; font-size: 0.82rem; font-weight: 600;
     color: #374151; margin-bottom: 4px;
-  }
-  .form-row input, .form-row select, .form-row textarea {
+  }}
+  .form-row input, .form-row select, .form-row textarea {{
     width: 100%; padding: 9px 12px; border: 1px solid #d1d5db;
     border-radius: 8px; font-size: 0.88rem; font-family: inherit;
     outline: none; transition: border .2s;
-  }
-  .form-row input:focus, .form-row select:focus, .form-row textarea:focus { border-color: #4f46e5; }
-  .form-row textarea { min-height: 68px; resize: vertical; }
-  .form-hint { font-size: 0.75rem; color: #6b7280; margin-top: 3px; }
-  .form-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .modal-footer {
+  }}
+  .form-row input:focus, .form-row select:focus, .form-row textarea:focus {{ border-color: #4f46e5; }}
+  .form-row textarea {{ min-height: 68px; resize: vertical; }}
+  .form-hint {{ font-size: 0.75rem; color: #6b7280; margin-top: 3px; }}
+  .form-cols {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }}
+  .modal-footer {{
     padding: 12px 20px; background: #f9fafb; border-top: 1px solid #e5e7eb;
     display: flex; justify-content: flex-end; gap: 8px;
-  }
-  .btn-primary {
+  }}
+  .btn-primary {{
     padding: 10px 20px; background: #4f46e5; color: #fff; border: none;
     border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.88rem;
-  }
-  .btn-primary:hover { background: #4338ca; }
-  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-  .btn-secondary {
+  }}
+  .btn-primary:hover {{ background: #4338ca; }}
+  .btn-primary:disabled {{ opacity: 0.5; cursor: not-allowed; }}
+  .btn-secondary {{
     padding: 10px 20px; background: #e5e7eb; color: #111827; border: none;
     border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.88rem;
-  }
-  .btn-secondary:hover { background: #d1d5db; }
-  .toast {
+  }}
+  .btn-secondary:hover {{ background: #d1d5db; }}
+  .toast {{
     position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
     background: #111827; color: #fff; padding: 10px 20px; border-radius: 10px;
     font-size: 0.85rem; z-index: 200; opacity: 0; transition: opacity .3s;
     pointer-events: none; max-width: 90%;
-  }
-  .toast.show { opacity: 1; }
+  }}
+  .toast.show {{ opacity: 1; }}
 </style>
 </head>
 <body>
+"""
+
+# ============================================================
+# ADMIN PAGE
+# ============================================================
+ADMIN_PAGE = COMMON_HEAD.format(title="Master AI · Admin") + """
 <div class="container">
   <div class="header">
-    <h1>🤖 Master AI</h1>
+    <h1>🔐 Master AI · Admin</h1>
     <div class="header-right">
       <select id="botSelect" title="Choose bot"></select>
       <button class="icon-btn" id="btnNewBot" title="Create new bot">➕</button>
       <button class="icon-btn" id="btnMemory" title="Add memory">🧠</button>
+      <button class="icon-btn" id="btnEmbed" title="Embed code">🔗</button>
       <button class="icon-btn" id="btnDelete" title="Delete current bot">🗑️</button>
+      <button class="icon-btn" id="btnLogout" title="Logout">🚪</button>
     </div>
   </div>
   <div class="chat-box" id="chatBox"></div>
   <div class="input-area">
-    <input id="msgInput" type="text" placeholder="अपना संदेश लिखें..." autocomplete="off"/>
+    <input id="msgInput" type="text" placeholder="बॉट से टेस्ट मैसेज लिखें..." autocomplete="off"/>
     <button id="sendBtn">भेजें</button>
   </div>
 </div>
@@ -162,18 +167,18 @@ HTML_PAGE = """<!DOCTYPE html>
       <div class="form-cols">
         <div class="form-row">
           <label>Bot ID *</label>
-          <input id="nb_id" placeholder="agri_helper" />
+          <input id="nb_id" placeholder="ram_store" />
           <div class="form-hint">letters, digits, underscore (3-50)</div>
         </div>
         <div class="form-row">
           <label>नाम *</label>
-          <input id="nb_name" placeholder="Agri Helper" />
+          <input id="nb_name" placeholder="Ram Store" />
         </div>
       </div>
       <div class="form-cols">
         <div class="form-row">
           <label>क्षेत्र / Domain</label>
-          <input id="nb_domain" placeholder="Agriculture" />
+          <input id="nb_domain" placeholder="E-Commerce" />
         </div>
         <div class="form-row">
           <label>भाषा</label>
@@ -187,13 +192,13 @@ HTML_PAGE = """<!DOCTYPE html>
       <div class="form-row">
         <label>AI Provider *</label>
         <select id="nb_provider_choice">
-          <option value="1">OpenRouter (recommended, 100+ models)</option>
+          <option value="1">OpenRouter (recommended)</option>
           <option value="2">Google Gemini</option>
           <option value="3">OpenAI (GPT)</option>
           <option value="4">Anthropic Claude</option>
-          <option value="5">Groq (fast, free tier)</option>
+          <option value="5">Groq (fast)</option>
           <option value="6">Ollama (local, no key)</option>
-          <option value="7">कस्टम (अपना URL डालें)</option>
+          <option value="7">कस्टम</option>
         </select>
       </div>
       <div class="form-cols">
@@ -214,13 +219,11 @@ HTML_PAGE = """<!DOCTYPE html>
         <div class="form-row">
           <label>अपनी API Key (इस bot के लिए)</label>
           <input id="nb_api_key" type="password" placeholder="sk-or-... (खाली छोड़ सकते हैं)" />
-          <div class="form-hint">केवल इस bot के लिए; server env पर override नहीं करेगा।</div>
         </div>
       </div>
       <div class="form-row">
         <label>System Prompt</label>
         <textarea id="nb_prompt" placeholder="तुम एक सहायक AI हो..."></textarea>
-        <div class="form-hint">या नीचे 'AI से बनवाएँ' दबाएँ</div>
       </div>
       <div class="form-row">
         <button class="btn-secondary" id="btnAutoPrompt" type="button">✨ AI से System Prompt बनवाएँ</button>
@@ -247,9 +250,8 @@ HTML_PAGE = """<!DOCTYPE html>
       </div>
       <div class="form-row">
         <label>ज्ञान / टेक्स्ट (हर लाइन एक chunk)</label>
-        <textarea id="mem_texts" style="min-height:120px;" placeholder="फसल: गेहूँ&#10;सिंचाई: हर 10 दिन..."></textarea>
+        <textarea id="mem_texts" style="min-height:120px;"></textarea>
       </div>
-      <div class="form-hint">ये chunks बॉट की memory में चले जाएँगे और हर query में उपयोग होंगे।</div>
     </div>
     <div class="modal-footer">
       <button class="btn-secondary" data-close="memoryModal">रद्द करें</button>
@@ -258,18 +260,42 @@ HTML_PAGE = """<!DOCTYPE html>
   </div>
 </div>
 
+<!-- EMBED CODE MODAL -->
+<div class="modal-overlay" id="embedModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>🔗 वेबसाइट पर लगाने का कोड</h2>
+      <button class="close-btn" data-close="embedModal">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-hint" style="margin-bottom:8px;">
+        इस कोड को अपनी वेबसाइट के <b>&lt;/body&gt;</b> से ठीक पहले पेस्ट करें।
+        नीचे का लिंक भी सीधे शेयर कर सकते हैं।
+      </div>
+      <div class="form-row">
+        <label>पब्लिक चैट लिंक</label>
+        <input id="embed_link" readonly style="background:#f3f4f6;"/>
+      </div>
+      <div class="form-row">
+        <label>HTML Embed Code</label>
+        <textarea id="embed_code" readonly style="min-height:160px;font-family:monospace;font-size:0.78rem;"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" data-close="embedModal">बंद करें</button>
+      <button class="btn-primary" id="btnCopyEmbed">कॉपी करें</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
-// ---------- STATE ----------
 let API_KEY = localStorage.getItem("api_key") || "";
-const state = { bots: [], currentBot: "bot_architect", history: {} };
-
+const state = { bots: [], currentBot: "", history: {} };
 const $ = (id) => document.getElementById(id);
-const chatBox = $("chatBox");
-const msgInput = $("msgInput");
-const sendBtn = $("sendBtn");
-const botSelect = $("botSelect");
+const chatBox = $("chatBox"), msgInput = $("msgInput"),
+      sendBtn = $("sendBtn"), botSelect = $("botSelect");
 
 const PRESETS = {
   "1": { provider: "openai_compatible", url: "https://openrouter.ai/api/v1/chat/completions", env: "OPENROUTER_API_KEY", model: "google/gemini-2.0-flash-001" },
@@ -281,11 +307,9 @@ const PRESETS = {
   "7": { provider: "openai_compatible", url: "", env: "", model: "" },
 };
 
-// ---------- HELPERS ----------
 function toast(msg, ms = 3000) {
-  const t = $("toast");
-  t.textContent = msg;
-  t.classList.add("show");
+  const t = $("toast"); if (!t) { alert(msg); return; }
+  t.textContent = msg; t.classList.add("show");
   setTimeout(() => t.classList.remove("show"), ms);
 }
 function headers(extra = {}) {
@@ -295,10 +319,8 @@ function headers(extra = {}) {
 }
 function addMsg(text, cls) {
   const div = document.createElement("div");
-  div.className = "msg " + cls;
-  div.textContent = text;
-  chatBox.appendChild(div);
-  chatBox.scrollTop = chatBox.scrollHeight;
+  div.className = "msg " + cls; div.textContent = text;
+  chatBox.appendChild(div); chatBox.scrollTop = chatBox.scrollHeight;
   return div;
 }
 function openModal(id) { $(id).classList.add("active"); }
@@ -307,7 +329,6 @@ document.querySelectorAll("[data-close]").forEach(b => {
   b.addEventListener("click", () => closeModal(b.getAttribute("data-close")));
 });
 
-// ---------- ASK API KEY IF NEEDED ----------
 function promptForKey(reason) {
   const k = prompt(reason + "\\n\\nअपनी API_AUTH_KEY डालें:");
   if (k && k.trim()) {
@@ -318,14 +339,11 @@ function promptForKey(reason) {
   return false;
 }
 
-// ---------- LOAD BOTS ----------
 async function loadBots(isRetry = false) {
   try {
-    const res = await fetch("/bots", { headers: headers({}) });
+    const res = await fetch("/bots", { headers: headers() });
     if (res.status === 401) {
-      if (!isRetry && promptForKey("🔒 API Key ज़रूरी है।")) {
-        return loadBots(true);
-      }
+      if (!isRetry && promptForKey("🔒 Admin API Key ज़रूरी है।")) return loadBots(true);
       throw new Error("API Key गलत या सेट नहीं है");
     }
     if (!res.ok) throw new Error("HTTP " + res.status);
@@ -339,13 +357,12 @@ async function loadBots(isRetry = false) {
       botSelect.appendChild(opt);
     });
     if (state.bots.length) {
-      const found = state.bots.find(b => b.id === state.currentBot);
-      state.currentBot = found ? state.currentBot : state.bots[0].id;
+      if (!state.bots.find(b => b.id === state.currentBot))
+        state.currentBot = state.bots[0].id;
       botSelect.value = state.currentBot;
     }
     renderChat();
   } catch (e) {
-    console.error(e);
     toast("बॉट्स लोड नहीं हो पाए: " + e.message);
   }
 }
@@ -353,73 +370,51 @@ async function loadBots(isRetry = false) {
 function renderChat() {
   chatBox.innerHTML = "";
   const h = state.history[state.currentBot] || [];
-  if (!h.length) {
-    addMsg("नमस्ते! मैं आपका AI सहायक हूँ। कुछ भी पूछिए।", "bot");
-  } else {
-    h.forEach(m => addMsg(m.content, m.role === "user" ? "user" : "bot"));
-  }
+  if (!h.length) addMsg("नमस्ते Admin! किसी बॉट से टेस्ट चैट करें या नया बनाएँ।", "bot");
+  else h.forEach(m => addMsg(m.content, m.role === "user" ? "user" : "bot"));
 }
 
 botSelect.addEventListener("change", () => {
   state.currentBot = botSelect.value;
-  state.history[state.currentBot] = state.history[state.currentBot] || [];
   renderChat();
 });
 
-// ---------- SEND MESSAGE ----------
 async function sendMessage() {
   const text = msgInput.value.trim();
   if (!text) return;
   addMsg(text, "user");
-  msgInput.value = "";
-  sendBtn.disabled = true;
+  msgInput.value = ""; sendBtn.disabled = true;
   const typing = addMsg("सोच रहा हूँ...", "typing");
   try {
     const hist = state.history[state.currentBot] || [];
     const res = await fetch("/chat/" + state.currentBot, {
-      method: "POST",
-      headers: headers(),
+      method: "POST", headers: headers(),
       body: JSON.stringify({ message: text, history: hist })
     });
     const data = await res.json();
     typing.remove();
-    if (!res.ok) {
-      addMsg("त्रुटि: " + (data.detail || res.status), "bot error");
-    } else {
+    if (!res.ok) addMsg("त्रुटि: " + (data.detail || res.status), "bot error");
+    else {
       addMsg(data.reply, "bot");
       hist.push({ role: "user", content: text });
       hist.push({ role: "assistant", content: data.reply });
       state.history[state.currentBot] = hist;
     }
   } catch (e) {
-    typing.remove();
-    addMsg("नेटवर्क त्रुटि: " + e.message, "bot error");
-  } finally {
-    sendBtn.disabled = false;
-    msgInput.focus();
-  }
+    typing.remove(); addMsg("नेटवर्क त्रुटि: " + e.message, "bot error");
+  } finally { sendBtn.disabled = false; msgInput.focus(); }
 }
 sendBtn.addEventListener("click", sendMessage);
 msgInput.addEventListener("keydown", e => { if (e.key === "Enter") sendMessage(); });
 
-// ---------- CREATE BOT ----------
 $("btnNewBot").addEventListener("click", () => {
-  $("nb_id").value = "";
-  $("nb_name").value = "";
-  $("nb_domain").value = "";
-  $("nb_prompt").value = "";
-  $("nb_api_key").value = "";
-  $("nb_provider_choice").value = "1";
-  applyPreset();
-  openModal("newBotModal");
+  $("nb_id").value = ""; $("nb_name").value = ""; $("nb_domain").value = "";
+  $("nb_prompt").value = ""; $("nb_api_key").value = ""; $("nb_provider_choice").value = "1";
+  applyPreset(); openModal("newBotModal");
 });
-
 function applyPreset() {
-  const p = PRESETS[$("nb_provider_choice").value];
-  if (!p) return;
-  $("nb_base_url").value = p.url;
-  $("nb_env").value = p.env;
-  $("nb_model").value = p.model;
+  const p = PRESETS[$("nb_provider_choice").value]; if (!p) return;
+  $("nb_base_url").value = p.url; $("nb_env").value = p.env; $("nb_model").value = p.model;
 }
 $("nb_provider_choice").addEventListener("change", applyPreset);
 
@@ -428,27 +423,20 @@ $("btnAutoPrompt").addEventListener("click", async () => {
   const name = $("nb_name").value.trim() || "AI Assistant";
   const domain = $("nb_domain").value.trim() || "General";
   const lang = $("nb_lang").value;
-  btn.disabled = true;
-  btn.textContent = "✨ बन रहा है...";
+  btn.disabled = true; btn.textContent = "✨ बन रहा है...";
   try {
     const helper = state.bots.find(b => b.id === "bot_architect") || state.bots[0];
     if (!helper) throw new Error("No helper bot available");
     const question = `एक नया System Prompt बनाओ: नाम=${name}, क्षेत्र=${domain}, भाषा=${lang}. सिर्फ़ System Prompt दो।`;
     const res = await fetch("/chat/" + helper.id, {
-      method: "POST",
-      headers: headers(),
+      method: "POST", headers: headers(),
       body: JSON.stringify({ message: question, history: [] })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Prompt generation failed");
-    $("nb_prompt").value = data.reply;
-    toast("System Prompt तैयार!");
-  } catch (e) {
-    toast("Prompt नहीं बना: " + e.message);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "✨ AI से System Prompt बनवाएँ";
-  }
+    $("nb_prompt").value = data.reply; toast("System Prompt तैयार!");
+  } catch (e) { toast("Prompt नहीं बना: " + e.message); }
+  finally { btn.disabled = false; btn.textContent = "✨ AI से System Prompt बनवाएँ"; }
 });
 
 $("btnCreateBot").addEventListener("click", async () => {
@@ -465,24 +453,15 @@ $("btnCreateBot").addEventListener("click", async () => {
   const system_prompt = $("nb_prompt").value.trim() ||
     `तुम ${name || bot_id} (${domain}) के ${language} AI एजेंट हो।`;
 
-  if (!bot_id || !name || !base_url || !model) {
-    toast("Bot ID, नाम, Base URL, Model ज़रूरी हैं"); return;
-  }
-  if (preset.provider !== "ollama" && !env) {
-    toast("API Key Env Var नाम ज़रूरी है"); return;
-  }
+  if (!bot_id || !name || !base_url || !model) { toast("Bot ID, नाम, Base URL, Model ज़रूरी"); return; }
+  if (preset.provider !== "ollama" && !env) { toast("API Key Env Var ज़रूरी"); return; }
 
-  btn.disabled = true;
-  btn.textContent = "बन रहा है...";
+  btn.disabled = true; btn.textContent = "बन रहा है...";
   try {
     const res = await fetch("/bots?bot_id=" + encodeURIComponent(bot_id), {
-      method: "POST",
-      headers: headers(),
-      body: JSON.stringify({
-        name, domain, language,
-        provider: preset.provider,
-        base_url, api_key_env: env, model, system_prompt
-      })
+      method: "POST", headers: headers(),
+      body: JSON.stringify({ name, domain, language, provider: preset.provider,
+        base_url, api_key_env: env, model, system_prompt })
     });
     const data = await res.json();
     if (res.status === 401) {
@@ -495,187 +474,171 @@ $("btnCreateBot").addEventListener("click", async () => {
     if (!res.ok) throw new Error(data.detail || "Create failed");
 
     if (apiKey) {
-      const res2 = await fetch("/bots/" + encodeURIComponent(bot_id) + "/key", {
-        method: "POST",
-        headers: headers(),
+      await fetch("/bots/" + encodeURIComponent(bot_id) + "/key", {
+        method: "POST", headers: headers(),
         body: JSON.stringify({ api_key: apiKey })
       });
-      if (!res2.ok) {
-        const d2 = await res2.json();
-        toast("Bot बना, पर key सेट नहीं हुई: " + (d2.detail || res2.status));
-      }
     }
     toast("✅ बॉट तैयार: " + name);
     closeModal("newBotModal");
     state.currentBot = bot_id;
     await loadBots();
-  } catch (e) {
-    toast("त्रुटि: " + e.message);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "बॉट बनाएँ";
-  }
+  } catch (e) { toast("त्रुटि: " + e.message); }
+  finally { btn.disabled = false; btn.textContent = "बॉट बनाएँ"; }
 });
 
-// ---------- DELETE BOT ----------
 $("btnDelete").addEventListener("click", async () => {
   if (!state.currentBot) return;
   if (!confirm(`क्या '${state.currentBot}' डिलीट करें?`)) return;
   try {
     const res = await fetch("/bots/" + encodeURIComponent(state.currentBot), {
-      method: "DELETE", headers: headers({})
+      method: "DELETE", headers: headers()
     });
-    if (!res.ok) {
-      const d = await res.json();
-      throw new Error(d.detail || "Delete failed");
-    }
-    toast("🗑️ बॉट डिलीट हो गया");
-    state.currentBot = "bot_architect";
-    await loadBots();
-  } catch (e) {
-    toast("त्रुटि: " + e.message);
-  }
+    if (!res.ok) throw new Error((await res.json()).detail || "Delete failed");
+    toast("🗑️ डिलीट हो गया");
+    state.currentBot = ""; await loadBots();
+  } catch (e) { toast("त्रुटि: " + e.message); }
 });
 
-// ---------- MEMORY ----------
 $("btnMemory").addEventListener("click", () => {
   if (!state.currentBot) return;
   $("mem_bot_id").textContent = state.currentBot;
-  $("mem_texts").value = "";
-  openModal("memoryModal");
+  $("mem_texts").value = ""; openModal("memoryModal");
 });
-
 $("btnAddMemory").addEventListener("click", async () => {
   const lines = $("mem_texts").value.split("\\n").map(s => s.trim()).filter(Boolean);
   if (!lines.length) { toast("कुछ लिखें"); return; }
   const btn = $("btnAddMemory");
-  btn.disabled = true;
-  btn.textContent = "जोड़ रहा हूँ...";
+  btn.disabled = true; btn.textContent = "जोड़ रहा हूँ...";
   try {
     const res = await fetch("/memory/" + encodeURIComponent(state.currentBot) + "/add", {
-      method: "POST",
-      headers: headers(),
+      method: "POST", headers: headers(),
       body: JSON.stringify({ texts: lines })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Memory add failed");
     toast(`✅ ${data.added} chunks जोड़े गए (कुल ${data.total})`);
     closeModal("memoryModal");
-  } catch (e) {
-    toast("त्रुटि: " + e.message);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Memory में जोड़ें";
-  }
+  } catch (e) { toast("त्रुटि: " + e.message); }
+  finally { btn.disabled = false; btn.textContent = "Memory में जोड़ें"; }
 });
 
-// ---------- INIT ----------
+$("btnEmbed").addEventListener("click", () => {
+  if (!state.currentBot) { toast("पहले कोई बॉट चुनें"); return; }
+  const link = location.origin + "/c/" + state.currentBot;
+  $("embed_link").value = link;
+  $("embed_code").value = `<iframe src="${link}" style="width:100%;height:600px;border:none;border-radius:12px;"></iframe>`;
+  openModal("embedModal");
+});
+$("btnCopyEmbed").addEventListener("click", () => {
+  const code = $("embed_code").value;
+  navigator.clipboard.writeText(code).then(() => toast("✅ कोड कॉपी हो गया"));
+});
+
+$("btnLogout").addEventListener("click", () => {
+  if (!confirm("API Key भूलकर लॉगआउट करें?")) return;
+  localStorage.removeItem("api_key"); API_KEY = "";
+  toast("लॉगआउट हो गया"); setTimeout(() => location.reload(), 800);
+});
+
 loadBots();
 </script>
+</body>
+</html>
+"""
 
-<!-- AI Chat Widget — अपनी वेबसाइट में </body> से ठीक पहले लगाएँ -->
+# ============================================================
+# PUBLIC CHAT PAGE
+# ============================================================
+PUBLIC_PAGE = COMMON_HEAD.format(title="Chat") + """
+<div class="container">
+  <div class="header">
+    <h1 id="botTitle">AI Assistant</h1>
+  </div>
+  <div class="chat-box" id="chatBox"></div>
+  <div class="input-area">
+    <input id="msgInput" type="text" placeholder="अपना संदेश लिखें..." autocomplete="off"/>
+    <button id="sendBtn">भेजें</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
 <script>
-(function() {
-  const API_URL = "https://master-ai-chatbot-workspace.onrender.com";
-  const BOT_ID = "ecom_support";              // आपका bot_id
-  const API_KEY = "YOUR_API_AUTH_KEY_HERE";   // Render की API_AUTH_KEY (अगर सेट की है)
+const $ = (id) => document.getElementById(id);
+const BOT_ID = location.pathname.split("/").pop();
+const chatBox = $("chatBox"), msgInput = $("msgInput"), sendBtn = $("sendBtn");
+let history = [];
+let botName = "AI Assistant";
 
-  // Floating button बनाएँ
-  const btn = document.createElement("div");
-  btn.innerHTML = "💬";
-  btn.style.cssText = `
-    position: fixed; bottom: 20px; right: 20px;
-    width: 60px; height: 60px; border-radius: 50%;
-    background: #4f46e5; color: #fff; font-size: 28px;
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.3);
-    z-index: 99999; user-select: none;
-  `;
-  document.body.appendChild(btn);
+function addMsg(text, cls) {
+  const div = document.createElement("div");
+  div.className = "msg " + cls; div.textContent = text;
+  chatBox.appendChild(div); chatBox.scrollTop = chatBox.scrollHeight;
+}
 
-  // Chat window (शुरू में छिपी हुई)
-  const box = document.createElement("div");
-  box.style.cssText = `
-    position: fixed; bottom: 90px; right: 20px;
-    width: 360px; height: 500px; background: #fff;
-    border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.3);
-    display: none; flex-direction: column; overflow: hidden;
-    z-index: 99999; font-family: sans-serif;
-  `;
-  box.innerHTML = `
-    <div style="background:#4f46e5;color:#fff;padding:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;">
-      <span>💬 Shop Assistant</span>
-      <span id="chat-close" style="cursor:pointer;font-size:22px;">×</span>
-    </div>
-    <div id="chat-messages" style="flex:1;overflow-y:auto;padding:14px;background:#f7f8fc;display:flex;flex-direction:column;gap:8px;font-size:14px;"></div>
-    <div style="display:flex;padding:10px;border-top:1px solid #eee;gap:6px;">
-      <input id="chat-input" placeholder="अपना संदेश लिखें..." style="flex:1;padding:10px;border:1px solid #ddd;border-radius:8px;outline:none;font-size:14px;">
-      <button id="chat-send" style="padding:10px 16px;background:#4f46e5;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:600;">भेजें</button>
-    </div>
-  `;
-  document.body.appendChild(box);
-
-  const messages = box.querySelector("#chat-messages");
-  const input = box.querySelector("#chat-input");
-  const sendBtn = box.querySelector("#chat-send");
-  const closeBtn = box.querySelector("#chat-close");
-  let history = [];
-
-  function addMsg(text, who) {
-    const div = document.createElement("div");
-    div.style.cssText = who === "user"
-      ? "align-self:flex-end;background:#4f46e5;color:#fff;padding:8px 12px;border-radius:12px;max-width:80%;white-space:pre-wrap;"
-      : "align-self:flex-start;background:#fff;border:1px solid #eee;padding:8px 12px;border-radius:12px;max-width:80%;white-space:pre-wrap;";
-    div.textContent = text;
-    messages.appendChild(div);
-    messages.scrollTop = messages.scrollHeight;
+async function initBot() {
+  try {
+    const res = await fetch("/public/bots/" + encodeURIComponent(BOT_ID));
+    if (!res.ok) throw new Error("Bot नहीं मिला");
+    const data = await res.json();
+    botName = data.name || "AI Assistant";
+    $("botTitle").textContent = "💬 " + botName;
+    document.title = botName;
+    addMsg(`नमस्ते! मैं ${botName} हूँ। कैसे मदद कर सकता हूँ?`, "bot");
+  } catch (e) {
+    addMsg("यह चैटबॉट उपलब्ध नहीं है। " + e.message, "bot error");
   }
+}
 
-  btn.onclick = () => {
-    const isOpen = box.style.display === "flex";
-    box.style.display = isOpen ? "none" : "flex";
-    if (!isOpen && messages.children.length === 0) {
-      addMsg("नमस्ते! मैं Shop Assistant हूँ। कैसे मदद कर सकता हूँ?", "bot");
-    }
-  };
-  closeBtn.onclick = () => { box.style.display = "none"; };
-
-  async function send() {
-    const text = input.value.trim();
-    if (!text) return;
-    addMsg(text, "user");
-    input.value = "";
-    addMsg("सोच रहा हूँ...", "bot");
-    const typing = messages.lastChild;
-    try {
-      const res = await fetch(API_URL + "/chat/" + BOT_ID, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-API-Key": API_KEY
-        },
-        body: JSON.stringify({ message: text, history: history })
-      });
-      const data = await res.json();
-      typing.remove();
-      if (!res.ok) { addMsg("त्रुटि: " + (data.detail || res.status), "bot"); return; }
+async function sendMessage() {
+  const text = msgInput.value.trim();
+  if (!text) return;
+  addMsg(text, "user");
+  msgInput.value = ""; sendBtn.disabled = true;
+  const typing = document.createElement("div");
+  typing.className = "msg typing"; typing.textContent = "सोच रहा हूँ...";
+  chatBox.appendChild(typing); chatBox.scrollTop = chatBox.scrollHeight;
+  try {
+    const res = await fetch("/public/chat/" + encodeURIComponent(BOT_ID), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, history: history })
+    });
+    const data = await res.json();
+    typing.remove();
+    if (!res.ok) addMsg("त्रुटि: " + (data.detail || res.status), "bot error");
+    else {
       addMsg(data.reply, "bot");
       history.push({ role: "user", content: text });
       history.push({ role: "assistant", content: data.reply });
-    } catch (e) {
-      typing.remove();
-      addMsg("नेटवर्क त्रुटि: " + e.message, "bot");
     }
-  }
-  sendBtn.onclick = send;
-  input.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
-})();
+  } catch (e) {
+    typing.remove(); addMsg("नेटवर्क त्रुटि: " + e.message, "bot error");
+  } finally { sendBtn.disabled = false; msgInput.focus(); }
+}
+sendBtn.addEventListener("click", sendMessage);
+msgInput.addEventListener("keydown", e => { if (e.key === "Enter") sendMessage(); });
+
+initBot();
 </script>
 </body>
 </html>
 """
 
 
+@router.get("/admin", response_class=HTMLResponse, include_in_schema=False)
+def serve_admin():
+    return HTMLResponse(content=ADMIN_PAGE)
+
+
+@router.get("/c/{bot_id}", response_class=HTMLResponse, include_in_schema=False)
+def serve_public(bot_id: str):
+    return HTMLResponse(content=PUBLIC_PAGE)
+
+
 @router.get("/", response_class=HTMLResponse, include_in_schema=False)
-def serve_frontend():
-    return HTMLResponse(content=HTML_PAGE)
+def serve_root():
+    return HTMLResponse(
+        content='<html><head><meta http-equiv="refresh" content="0; url=/admin"></head>'
+                '<body>Redirecting to /admin...</body></html>'
+    )
