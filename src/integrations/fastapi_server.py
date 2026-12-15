@@ -1,5 +1,6 @@
 """REST API exposing bots + chat + vector memory + WhatsApp webhook + Frontend."""
 import os
+from .frontend import router as frontend_router
 from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -24,6 +25,8 @@ log = get_logger(__name__)
 BOT_KEYS: Dict[str, str] = {}
 
 app = FastAPI(title="Master AI Workspace API", version="2.0.0")
+app.include_router(frontend_router)
+app.include_router(health_router)
 
 # CORS — allow external frontends
 app.add_middleware(
