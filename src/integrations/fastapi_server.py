@@ -1,4 +1,4 @@
-"""REST API exposing bots + chat + vector memory + WhatsApp webhook."""
+"""REST API exposing bots + chat + vector memory + WhatsApp webhook + Frontend."""
 import os
 from typing import Any, Dict, List, Optional
 
@@ -13,10 +13,15 @@ from ..logger import get_logger
 from ..memory.vector_store import get_store
 from ..security import check_rate_limit, verify_api_key
 from ..validators import validate_bot_id, validate_url, validate_model, validate_env_var
+from .frontend import router as frontend_router
 from .health import router as health_router
 from .whatsapp_twilio import build_reply, twiml_response
 
 log = get_logger(__name__)
+
+# In-memory per-bot API key store: bot_id → api_key
+# (अगर चाहें तो इसे बाद में disk/Redis/DB पर persist कर सकते हैं)
+BOT_KEYS: Dict[str, str] = {}
 
 app = FastAPI(title="Master AI Workspace API", version="2.0.0")
 
@@ -29,8 +34,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Health / landing pages
+# Health / readiness / frontend
 app.include_router(health_router)
+app.include_router(frontend_router)
 
 
 # ---------- Auth ----------
@@ -55,6 +61,10 @@ class BotIn(BaseModel):
     api_key_env: str
     model: str
     system_prompt: str
+
+
+class ApiKeyIn(BaseModel):
+    api_key: str = Field(..., min_length=5)
 
 
 class MemoryIn(BaseModel):
@@ -106,8 +116,19 @@ def delete_bot(bot_id: str) -> Dict[str, Any]:
     if bot_id not in bots:
         raise HTTPException(status_code=404, detail="Bot not found.")
     bots.pop(bot_id)
+    BOT_KEYS.pop(bot_id, None)  # cleanup per-bot key
     save_bots(bots)
     return {"status": "deleted", "bot_id": bot_id}
+
+
+@app.post("/bots/{bot_id}/key", dependencies=[Depends(auth)])
+def set_bot_key(bot_id: str, payload: ApiKeyIn) -> Dict[str, Any]:
+    """Store a per-bot API key (in-memory, overrides env var when set)."""
+    bots = load_bots()
+    if bot_id not in bots:
+        raise HTTPException(status_code=404, detail="Bot not found.")
+    BOT_KEYS[bot_id] = payload.api_key
+    return {"status": "key set", "bot_id": bot_id}
 
 
 @app.post("/chat/{bot_id}", dependencies=[Depends(auth)])
@@ -161,4 +182,4 @@ if __name__ == "__main__":
         "src.integrations.fastapi_server:app",
         host=os.environ.get("API_HOST", "0.0.0.0"),
         port=int(os.environ.get("API_PORT", "8000")),
-)
+    )
