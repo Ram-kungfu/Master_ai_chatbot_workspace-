@@ -1,0 +1,78 @@
+services:
+  # ---------- 1. REST API + WhatsApp Webhook (Web Service) ----------
+  - type: web
+    name: master-ai-api
+    runtime: python
+    plan: free
+    buildCommand: |
+      pip install --upgrade pip
+      pip install -r requirements.txt
+    startCommand: |
+      uvicorn src.integrations.fastapi_server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: API_AUTH_KEY
+        generateValue: true
+      - key: RATE_LIMIT_PER_MIN
+        value: "30"
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_WHATSAPP_FROM
+        sync: false
+      - key: EMBEDDING_PROVIDER
+        value: "hash"
+      - key: VECTOR_DB_PATH
+        value: "/var/data/vectors"
+    disk:
+      name: master-ai-data
+      mountPath: /var/data
+      sizeGB: 1
+
+  # ---------- 2. Streamlit Web UI (Web Service) ----------
+  - type: web
+    name: master-ai-ui
+    runtime: python
+    plan: free
+    buildCommand: |
+      pip install --upgrade pip
+      pip install -r requirements.txt
+    startCommand: |
+      streamlit run src/ui_streamlit.py \
+        --server.port $PORT \
+        --server.address 0.0.0.0 \
+        --server.headless true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: EMBEDDING_PROVIDER
+        value: "hash"
+      - key: VECTOR_DB_PATH
+        value: "/var/data/vectors"
+    disk:
+      name: master-ai-ui-data
+      mountPath: /var/data
+      sizeGB: 1
