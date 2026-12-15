@@ -572,6 +572,105 @@ $("btnAddMemory").addEventListener("click", async () => {
 // ---------- INIT ----------
 loadBots();
 </script>
+
+<!-- AI Chat Widget — अपनी वेबसाइट में </body> से ठीक पहले लगाएँ -->
+<script>
+(function() {
+  const API_URL = "https://master-ai-chatbot-workspace.onrender.com";
+  const BOT_ID = "ecom_support";              // आपका bot_id
+  const API_KEY = "YOUR_API_AUTH_KEY_HERE";   // Render की API_AUTH_KEY (अगर सेट की है)
+
+  // Floating button बनाएँ
+  const btn = document.createElement("div");
+  btn.innerHTML = "💬";
+  btn.style.cssText = `
+    position: fixed; bottom: 20px; right: 20px;
+    width: 60px; height: 60px; border-radius: 50%;
+    background: #4f46e5; color: #fff; font-size: 28px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+    z-index: 99999; user-select: none;
+  `;
+  document.body.appendChild(btn);
+
+  // Chat window (शुरू में छिपी हुई)
+  const box = document.createElement("div");
+  box.style.cssText = `
+    position: fixed; bottom: 90px; right: 20px;
+    width: 360px; height: 500px; background: #fff;
+    border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    display: none; flex-direction: column; overflow: hidden;
+    z-index: 99999; font-family: sans-serif;
+  `;
+  box.innerHTML = `
+    <div style="background:#4f46e5;color:#fff;padding:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;">
+      <span>💬 Shop Assistant</span>
+      <span id="chat-close" style="cursor:pointer;font-size:22px;">×</span>
+    </div>
+    <div id="chat-messages" style="flex:1;overflow-y:auto;padding:14px;background:#f7f8fc;display:flex;flex-direction:column;gap:8px;font-size:14px;"></div>
+    <div style="display:flex;padding:10px;border-top:1px solid #eee;gap:6px;">
+      <input id="chat-input" placeholder="अपना संदेश लिखें..." style="flex:1;padding:10px;border:1px solid #ddd;border-radius:8px;outline:none;font-size:14px;">
+      <button id="chat-send" style="padding:10px 16px;background:#4f46e5;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:600;">भेजें</button>
+    </div>
+  `;
+  document.body.appendChild(box);
+
+  const messages = box.querySelector("#chat-messages");
+  const input = box.querySelector("#chat-input");
+  const sendBtn = box.querySelector("#chat-send");
+  const closeBtn = box.querySelector("#chat-close");
+  let history = [];
+
+  function addMsg(text, who) {
+    const div = document.createElement("div");
+    div.style.cssText = who === "user"
+      ? "align-self:flex-end;background:#4f46e5;color:#fff;padding:8px 12px;border-radius:12px;max-width:80%;white-space:pre-wrap;"
+      : "align-self:flex-start;background:#fff;border:1px solid #eee;padding:8px 12px;border-radius:12px;max-width:80%;white-space:pre-wrap;";
+    div.textContent = text;
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  btn.onclick = () => {
+    const isOpen = box.style.display === "flex";
+    box.style.display = isOpen ? "none" : "flex";
+    if (!isOpen && messages.children.length === 0) {
+      addMsg("नमस्ते! मैं Shop Assistant हूँ। कैसे मदद कर सकता हूँ?", "bot");
+    }
+  };
+  closeBtn.onclick = () => { box.style.display = "none"; };
+
+  async function send() {
+    const text = input.value.trim();
+    if (!text) return;
+    addMsg(text, "user");
+    input.value = "";
+    addMsg("सोच रहा हूँ...", "bot");
+    const typing = messages.lastChild;
+    try {
+      const res = await fetch(API_URL + "/chat/" + BOT_ID, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": API_KEY
+        },
+        body: JSON.stringify({ message: text, history: history })
+      });
+      const data = await res.json();
+      typing.remove();
+      if (!res.ok) { addMsg("त्रुटि: " + (data.detail || res.status), "bot"); return; }
+      addMsg(data.reply, "bot");
+      history.push({ role: "user", content: text });
+      history.push({ role: "assistant", content: data.reply });
+    } catch (e) {
+      typing.remove();
+      addMsg("नेटवर्क त्रुटि: " + e.message, "bot");
+    }
+  }
+  sendBtn.onclick = send;
+  input.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+})();
+</script>
 </body>
 </html>
 """
