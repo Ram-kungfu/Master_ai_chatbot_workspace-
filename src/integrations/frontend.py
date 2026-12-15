@@ -262,7 +262,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
 <script>
 // ---------- STATE ----------
-const API_KEY = localStorage.getItem("api_key") || "";
+let API_KEY = localStorage.getItem("api_key") || "";
 const state = { bots: [], currentBot: "bot_architect", history: {} };
 
 const $ = (id) => document.getElementById(id);
@@ -282,7 +282,7 @@ const PRESETS = {
 };
 
 // ---------- HELPERS ----------
-function toast(msg, ms = 2200) {
+function toast(msg, ms = 3000) {
   const t = $("toast");
   t.textContent = msg;
   t.classList.add("show");
@@ -307,11 +307,28 @@ document.querySelectorAll("[data-close]").forEach(b => {
   b.addEventListener("click", () => closeModal(b.getAttribute("data-close")));
 });
 
+// ---------- ASK API KEY IF NEEDED ----------
+function promptForKey(reason) {
+  const k = prompt(reason + "\\n\\nअपनी API_AUTH_KEY डालें:");
+  if (k && k.trim()) {
+    API_KEY = k.trim();
+    localStorage.setItem("api_key", API_KEY);
+    return true;
+  }
+  return false;
+}
+
 // ---------- LOAD BOTS ----------
-async function loadBots() {
+async function loadBots(isRetry = false) {
   try {
     const res = await fetch("/bots", { headers: headers({}) });
-    if (!res.ok) throw new Error("Failed to load bots");
+    if (res.status === 401) {
+      if (!isRetry && promptForKey("🔒 API Key ज़रूरी है।")) {
+        return loadBots(true);
+      }
+      throw new Error("API Key गलत या सेट नहीं है");
+    }
+    if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
     state.bots = data.bots || [];
     botSelect.innerHTML = "";
@@ -414,7 +431,6 @@ $("btnAutoPrompt").addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "✨ बन रहा है...";
   try {
-    // use bot_architect or first available bot to generate the prompt
     const helper = state.bots.find(b => b.id === "bot_architect") || state.bots[0];
     if (!helper) throw new Error("No helper bot available");
     const question = `एक नया System Prompt बनाओ: नाम=${name}, क्षेत्र=${domain}, भाषा=${lang}. सिर्फ़ System Prompt दो।`;
@@ -459,7 +475,6 @@ $("btnCreateBot").addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "बन रहा है...";
   try {
-    // Step 1: create bot
     const res = await fetch("/bots?bot_id=" + encodeURIComponent(bot_id), {
       method: "POST",
       headers: headers(),
@@ -470,9 +485,15 @@ $("btnCreateBot").addEventListener("click", async () => {
       })
     });
     const data = await res.json();
+    if (res.status === 401) {
+      if (promptForKey("🔒 API Key ज़रूरी है।")) {
+        btn.disabled = false; btn.textContent = "बॉट बनाएँ";
+        return $("btnCreateBot").click();
+      }
+      throw new Error("API Key आवश्यक है");
+    }
     if (!res.ok) throw new Error(data.detail || "Create failed");
 
-    // Step 2: if user provided API key, register it securely with backend
     if (apiKey) {
       const res2 = await fetch("/bots/" + encodeURIComponent(bot_id) + "/key", {
         method: "POST",
