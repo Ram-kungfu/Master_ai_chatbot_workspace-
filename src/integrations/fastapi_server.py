@@ -1,6 +1,5 @@
 """REST API exposing bots + chat + vector memory + WhatsApp webhook + Frontend."""
 import os
-from .frontend import router as frontend_router
 from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -21,14 +20,11 @@ from .whatsapp_twilio import build_reply, twiml_response
 log = get_logger(__name__)
 
 # In-memory per-bot API key store: bot_id → api_key
-# (अगर चाहें तो इसे बाद में disk/Redis/DB पर persist कर सकते हैं)
 BOT_KEYS: Dict[str, str] = {}
 
 app = FastAPI(title="Master AI Workspace API", version="2.0.0")
-app.include_router(frontend_router)
-app.include_router(health_router)
 
-# CORS — allow external frontends
+# CORS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
@@ -37,7 +33,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Health / readiness / frontend
+# Routers (सिर्फ एक बार)
 app.include_router(health_router)
 app.include_router(frontend_router)
 
@@ -79,12 +75,13 @@ class MemoryQuery(BaseModel):
     k: int = 4
 
 
-# ---------- Routes ----------
+# ---------- Health ----------
 @app.get("/health")
 def health() -> Dict[str, Any]:
     return {"status": "ok", "version": "2.0.0"}
 
 
+# ---------- Admin (protected) ----------
 @app.get("/bots", dependencies=[Depends(auth)])
 def list_bots() -> Dict[str, Any]:
     bots = load_bots()
@@ -119,14 +116,13 @@ def delete_bot(bot_id: str) -> Dict[str, Any]:
     if bot_id not in bots:
         raise HTTPException(status_code=404, detail="Bot not found.")
     bots.pop(bot_id)
-    BOT_KEYS.pop(bot_id, None)  # cleanup per-bot key
+    BOT_KEYS.pop(bot_id, None)
     save_bots(bots)
     return {"status": "deleted", "bot_id": bot_id}
 
 
 @app.post("/bots/{bot_id}/key", dependencies=[Depends(auth)])
 def set_bot_key(bot_id: str, payload: ApiKeyIn) -> Dict[str, Any]:
-    """Store a per-bot API key (in-memory, overrides env var when set)."""
     bots = load_bots()
     if bot_id not in bots:
         raise HTTPException(status_code=404, detail="Bot not found.")
@@ -168,6 +164,7 @@ def memory_clear(bot_id: str) -> Dict[str, Any]:
     return {"cleared": get_store().clear(bot_id)}
 
 
+# ---------- WhatsApp Webhook ----------
 @app.post("/whatsapp/webhook")
 async def whatsapp_webhook(request: Request) -> PlainTextResponse:
     form = await request.form()
@@ -177,6 +174,35 @@ async def whatsapp_webhook(request: Request) -> PlainTextResponse:
         return PlainTextResponse(twiml_response(""))
     reply = build_reply(from_num, body)
     return PlainTextResponse(twiml_response(reply), media_type="application/xml")
+
+
+# ---------- PUBLIC ENDPOINTS (ग्राहक के लिए — बिना API key) ----------
+@app.get("/public/bots/{bot_id}")
+def public_bot_info(bot_id: str) -> Dict[str, Any]:
+    bots = load_bots()
+    if bot_id not in bots:
+        raise HTTPException(status_code=404, detail="Bot not found.")
+    cfg = bots[bot_id]
+    return {
+        "id": bot_id,
+        "name": cfg.get("name", bot_id),
+        "domain": cfg.get("domain", ""),
+    }
+
+
+@app.post("/public/chat/{bot_id}")
+def public_chat(bot_id: str, payload: ChatIn, request: Request) -> Dict[str, Any]:
+    client_ip = request.client.host if request.client else "unknown"
+    if not check_rate_limit(f"pub:{bot_id}:{client_ip}"):
+        raise HTTPException(status_code=429, detail="बहुत तेज़ request — कुछ देर बाद try करें।")
+    bots = load_bots()
+    if bot_id not in bots:
+        raise HTTPException(status_code=404, detail="Bot not found.")
+    reply = invoke_ai(
+        bots[bot_id], payload.message,
+        history=payload.history, bot_id=bot_id, use_rag=payload.use_rag,
+    )
+    return {"bot_id": bot_id, "reply": reply}
 
 
 if __name__ == "__main__":
