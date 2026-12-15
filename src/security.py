@@ -9,12 +9,18 @@ from .logger import get_logger
 
 log = get_logger(__name__)
 
-RATE_LIMIT_PER_MIN = int(os.environ.get("RATE_LIMIT_PER_MIN", "30"))
+
+def _safe_int(val: str, default: int) -> int:
+    try:
+        return int(str(val).strip())
+    except (ValueError, TypeError):
+        return default
+
+
+RATE_LIMIT_PER_MIN = _safe_int(os.environ.get("RATE_LIMIT_PER_MIN", "30"), 30)
 
 
 class RateLimiter:
-    """Thread-safe per-key sliding-window limiter."""
-
     def __init__(self, max_per_min: int = RATE_LIMIT_PER_MIN):
         self.max_per_min = max_per_min
         self._hits: dict[str, deque] = defaultdict(deque)
@@ -49,5 +55,5 @@ def check_rate_limit(key: str) -> bool:
 def verify_api_key(provided: Optional[str]) -> bool:
     expected = os.environ.get("API_AUTH_KEY", "").strip()
     if not expected:
-        return True  # no auth configured → open (dev only)
+        return True
     return provided == expected
